@@ -267,8 +267,9 @@ export function TesseractBackdrop({ paused }: Props) {
 	}, [])
 
 	return (
-		<div aria-hidden="true" className="pointer-events-none fixed inset-0">
+		<div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 h-lvh">
 			<canvas ref={canvasRef} className="block size-full" />
+			<div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--ground)_0%,transparent_35%,transparent_42%,var(--ground)_100%)] opacity-75 sm:hidden" />
 		</div>
 	)
 }

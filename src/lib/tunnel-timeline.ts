@@ -1,93 +1,63 @@
-/**
- * Pure timeline of the backdrop: how fast the camera falls, which colors the glowing blocks take,
- * when the lattice twists into a spiral and how long the speed streaks get.
- */
+const CRUISE = 2.8
+const SURGE = 4.6
+const SURGE_AT = 0.24
+const SURGE_WIDTH = 0.13
+const STREAK_FROM = 6.4
+const TURN_PER_S = 0.1
+const TURN_HELD_PER_S = 0.2
 
-import type { Rgb } from "./css-color"
-
-const CRUISE_SPEED = 6
-const DIVE_SPEED = 34
-const DIVE_DECAY_S = 0.8
-const FADE_IN_S = 1.2
-const PHASE_S = 9
-const BLEND_S = 2.5
-const TWIST_CYCLE_S = 26
-const TWIST_START_S = 4
-const TWIST_IN_S = 3.5
-const TWIST_HOLD_S = 2.5
-const TWIST_OUT_S = 5
-const TWIST_PEAK = 0.05
-const STREAK_BASE = 0.01
-const STREAK_PER_SPEED = 0.0035
-const STREAK_MAX = 0.14
-
-/** Pairs of block colors the fall cycles through, one pair per phase. */
-const PALETTES: readonly (readonly [Rgb, Rgb])[] = [
-	[
-		[0.82, 0.95, 1],
-		[0.45, 0.85, 0.95],
-	],
-	[
-		[1, 0.3, 0.26],
-		[0.35, 0.95, 0.85],
-	],
-	[
-		[0.45, 1, 0.55],
-		[0.95, 1, 0.4],
-	],
-	[
-		[1, 0.3, 0.7],
-		[0.45, 0.6, 1],
-	],
-]
-
-function clamp01(v: number): number {
-	return Math.min(1, Math.max(0, v))
-}
-
-function smootherstep(edge0: number, edge1: number, v: number): number {
-	const t = clamp01((v - edge0) / (edge1 - edge0))
-	return t * t * t * (t * (t * 6 - 15) + 10)
-}
-
-function mix(a: Rgb, b: Rgb, t: number): Rgb {
-	return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
-
-/** Base fall speed in world units per second: a fast dive on arrival settling into the cruise. */
+/** A short dive on entry settles to a little over one bay per second. */
 export function baseSpeed(seconds: number): number {
-	return CRUISE_SPEED + DIVE_SPEED * Math.exp(-seconds / DIVE_DECAY_S)
+	return CRUISE + 11 * Math.exp(-seconds / 0.65)
 }
 
-/** Brightness while the scene fades in from black, 0..1. */
 export function fadeIn(seconds: number): number {
-	return smootherstep(0, FADE_IN_S, seconds)
+	const t = Math.min(1, seconds / 0.65)
+	return t * t * (3 - 2 * t)
 }
 
-/** Block colors at a point of the timeline, cross-fading between phases. */
-export function paletteAt(seconds: number): readonly [Rgb, Rgb] {
-	const phase = Math.floor(seconds / PHASE_S)
-	const into = seconds - phase * PHASE_S
-	const current = PALETTES[phase % PALETTES.length]
-	const next = PALETTES[(phase + 1) % PALETTES.length]
-	const t = smootherstep(PHASE_S - BLEND_S, PHASE_S, into)
-	return [mix(current[0], next[0], t), mix(current[1], next[1], t)]
-}
-
-/**
- * Spiral strength in radians per world unit of depth: zero most of the time, then a slow wind-in,
- * a short hold and a longer unwind, all with smootherstep easing so neither end snaps.
- */
+/** The faces slowly straighten, turn through square and fold in the other direction. */
 export function twistAt(seconds: number): number {
-	const t = (seconds % TWIST_CYCLE_S) - TWIST_START_S
-	if (t <= 0) return 0
-	const windIn = smootherstep(0, TWIST_IN_S, t)
-	const unwind =
-		1 - smootherstep(TWIST_IN_S + TWIST_HOLD_S, TWIST_IN_S + TWIST_HOLD_S + TWIST_OUT_S, t)
-	return TWIST_PEAK * Math.min(windIn, unwind)
+	return 0.071 * Math.cos(seconds * 0.19 - 0.25) + 0.019 * Math.sin(seconds * 0.33)
 }
 
-/** Length of the radial speed streaks for a fall speed: longer while diving or scrolling. */
 export function streakFor(speed: number): number {
-	return Math.min(STREAK_MAX, STREAK_BASE + Math.max(0, speed - CRUISE_SPEED) * STREAK_PER_SPEED)
+	return Math.min(0.085, Math.max(0, speed - STREAK_FROM) * 0.005)
+}
+
+/** Half turns through the fourth dimension per second, faster while time is held. */
+export function turnRate(slow: number): number {
+	return TURN_PER_S + TURN_HELD_PER_S * slow
+}
+
+/** Extra fall speed while the 4D wave passes the camera, `turn` counting half turns there. */
+export function surgeAt(turn: number): number {
+	return SURGE * Math.exp(-(((turn % 1) - SURGE_AT) ** 2) / (2 * SURGE_WIDTH ** 2))
+}
+
+/** Where the light at the end of the shaft is taken to be, in world units ahead. */
+export const LIGHT_DEPTH = 55
+
+/** The fall line is a sum of slow waves with unrelated lengths, so it never visibly repeats. */
+export const BENDS = [
+	{ axis: 0, reach: 7.5, wave: 0.041, phase: 0.6 },
+	{ axis: 1, reach: 5.5, wave: 0.0313, phase: 2.1 },
+	{ axis: 0, reach: 2.2, wave: 0.0797, phase: 4 },
+	{ axis: 1, reach: 1.8, wave: 0.0671, phase: 1.2 },
+] as const
+
+/** Where each wave of the fall line stands at the camera, in radians within one turn. */
+export function bendPhases(travel: number): number[] {
+	return BENDS.map(({ wave, phase }) => (travel * wave + phase) % (2 * Math.PI))
+}
+
+/** Sideways offset of the shaft axis at a distance, seen from a camera flying along the axis. */
+export function bendOffset(phases: readonly number[], depth: number): [number, number] {
+	const offset: [number, number] = [0, 0]
+	BENDS.forEach(({ axis, reach, wave }, i) => {
+		const here = phases[i]
+		const step = wave * depth
+		offset[axis] += reach * (Math.sin(here + step) - Math.sin(here) - step * Math.cos(here))
+	})
+	return offset
 }

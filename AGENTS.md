@@ -37,36 +37,39 @@ CI uses `bun install --frozen-lockfile` and `bun run build`.
 
 ## Architecture
 
-**Single-page app** with one route (`/`): a full-screen three.js fall through an endless lattice of glass bars and glowing blocks, behind four corners of text. Top left the name in Major Mono Display and the role, top right the one-line prompt, bottom left the projects (the first one featured), bottom right orgs and social links.
+**Single-page app** with one route (`/`): a full-screen three.js fall through an endless shaft of backlit ribs whose cells turn inside out through the fourth dimension, behind four corners of text. Top left the name in Major Mono Display and the role, top right the one-line prompt, bottom left the projects, bottom right orgs and social links.
 
 ```
 src/
 ├── main.tsx                    # React 19 root + router setup
-├── styles.css                  # Color tokens (:root + @theme inline), Sissy animations
+├── styles.css                  # Color tokens (:root + @theme inline), corner layout
 ├── routes/route-tree.ts        # TanStack Router tree (single index route)
 ├── components/
-│   ├── home-page.tsx           # Page shell: backdrop, corners, fullscreen terminal, Sissy pet
+│   ├── home-page.tsx           # Page shell: backdrop, corners, fullscreen terminal
 │   ├── home-sections.tsx       # Projects list and orgs/social links
-│   ├── tesseract-backdrop.tsx  # Loads the scene, frame loop, wheel and swipe boost, hold to slow time, pointer look, reduced motion
+│   ├── tesseract-backdrop.tsx  # Loads the scene, frame loop, wheel and swipe to fall or climb, slow time on hold, links and terminal, pointer look, reduced motion
+│   ├── wordmark.tsx            # The name cut in steel, plain text without WebGL
+│   ├── project-mark.tsx        # Monochrome app logos
 │   ├── prompt-line.tsx         # One-line prompt: runs a command and opens the fullscreen terminal
 │   ├── terminal-fullscreen.tsx # Edge-to-edge TTY fullscreen terminal (Ctrl+K, /#terminal)
 │   ├── terminal-output.tsx     # Shared output line and prompt rendering
-│   ├── sissy-pet.tsx           # Draggable, blinking Sissy easter egg (spawned only by `sissy`)
 │   └── stale-reload-boundary.tsx # Reloads once when a stale chunk fails after a deploy
 ├── hooks/
 │   ├── use-github.ts           # Profile, events (owner-filtered), star totals
 │   ├── use-terminal-session.ts # Shared terminal history, input and key handling
+│   ├── use-reduced-motion.ts   # Follows prefers-reduced-motion
 │   └── use-uptime.ts           # Session uptime helper (getUptime)
 └── lib/
-    ├── tesseract-world.ts      # three.js scene: recycled lattice chunks, shattering wall panels, twist shader, bloom and lens passes
-    ├── tunnel-timeline.ts      # Pure timeline: fall speed, palettes, twist envelope, streaks
-    ├── css-color.ts            # Reads a #rrggbb CSS token as 0..1 RGB
+    ├── tesseract-world.ts      # three.js scene: one instanced lattice, 4D turn in the vertex shader, color and light in the lens pass
+    ├── letter-shapes.ts        # Outlines of the name: Major Mono Display glyphs as polygons
+    ├── steel-name.ts           # WebGL2 chiselled steel lit by the shaft, blade of light on each wave
+    ├── scene-state.ts          # What the backdrop and the name tell each other every frame
+    ├── tunnel-timeline.ts      # Pure timeline: fall speed and curve, twist, 4D turn rate, streaks
     ├── storage.ts              # tryStorage: Web Storage calls that degrade when storage is unavailable
     ├── url.ts                  # displayHost for showing URLs without scheme
     ├── motion.ts               # Shared prefers-reduced-motion query
     ├── github-api.ts           # GitHub REST client with localStorage caching (5-min TTL)
     ├── terminal-commands.ts    # CLI command handlers and Tab completion
-    ├── sissy-silhouette.ts     # SVG paths from the Sissy app (body + separate eye)
     ├── visitor-id.ts           # Browser fingerprinting
     └── constants.ts            # Identity, projects, network, social links, version
 ```
@@ -77,9 +80,9 @@ src/
 
 **Caching:** localStorage with `smyile_{VERSION}_` prefix, 5-min TTL, stale fallback on API errors. Keys of other versions auto-purged on load; unversioned keys (`smyile_last_login`) persist across deploys.
 
-**Readability:** text in `--ink` (near white) and `--muted`; the lens pass darkens the screen edges with a vignette so the corners stay legible over the scene. `--scene` tints the glass bars.
+**Readability:** the lens pass darkens the screen edges and local shadows sit behind each corner of text, so it stays legible over the scene.
 
-**Responsive:** the corners stack on narrow screens; the backdrop renders at a pixel ratio capped at 1.25. Terminal command chips show only on touch (`pointer: coarse`).
+**Responsive:** the corners stack on narrow screens; the backdrop renders at a pixel ratio capped at 1.5.
 
 ## Release Process
 

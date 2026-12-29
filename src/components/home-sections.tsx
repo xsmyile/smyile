@@ -1,87 +1,82 @@
-import type { ReactNode } from "react"
-import { NETWORK, PROJECTS, type Project, type ProjectStatus, SOCIAL_LINKS } from "../lib/constants"
-import { displayHost } from "../lib/url"
-
-const STATUS_LABELS: Record<ProjectStatus, string> = {
-	development: "in development",
-	live: "live",
-	shipping: "shipping",
-	archived: "archived",
-}
-
-type LinkItem = { key: string; label: string; url: string }
-
-function ExternalLink({ url, children }: { url: string; children: ReactNode }) {
-	return (
-		<a href={url} target="_blank" rel="noopener noreferrer" className="link">
-			{children}
-		</a>
-	)
-}
-
-function LinkRow({ items }: { items: readonly LinkItem[] }) {
-	return (
-		<span>
-			{items.map((item, i) => (
-				<span key={item.key}>
-					{i > 0 && <span className="text-muted"> · </span>}
-					<ExternalLink url={item.url}>{item.label}</ExternalLink>
-				</span>
-			))}
-		</span>
-	)
-}
-
-function ProjectLink({ project }: { project: Project }) {
-	const label = displayHost(project.url)
-	if (!project.online) return <span className="text-xs text-faint">{label}</span>
-	return <ExternalLink url={project.url}>{label}</ExternalLink>
-}
+import { NETWORK, PROJECTS, SOCIAL_LINKS } from "../lib/constants"
+import { ProjectMark } from "./project-mark"
 
 export function ProjectList() {
-	const [featured, ...rest] = PROJECTS
 	return (
-		<section
-			aria-label="Projects"
-			className="flex w-full max-w-[400px] flex-col gap-3.5 text-[13px]"
-		>
-			<article className="flex flex-col gap-0.5 border-b border-line pb-3">
-				<div className="flex items-baseline justify-between gap-3">
-					<h2 className="text-lg font-medium">{featured.name}</h2>
-					<span className="flex items-center gap-2 text-xs text-muted">
-						<span className="size-1.5 rounded-full bg-ink" />
-						{STATUS_LABELS[featured.status]}
-					</span>
-				</div>
-				<p className="text-pretty text-muted">{featured.description}.</p>
-				<ProjectLink project={featured} />
-			</article>
-			{rest.map((project) => (
-				<div key={project.id} className="flex justify-between gap-3">
-					<span title={project.description}>
+		<section aria-label="Projects" className="projects">
+			{PROJECTS.map((project) => {
+				const title = (
+					<>
+						<ProjectMark id={project.id} />
 						{project.name}
-						<span className="sr-only">: {project.description}</span>
+						<span className="sr-only"> {project.description}</span>
+					</>
+				)
+				return project.online ? (
+					<a
+						key={project.id}
+						href={project.url}
+						target="_blank"
+						rel="noopener noreferrer"
+						title={project.description}
+					>
+						{title}
+						<svg
+							width="13"
+							height="13"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.4"
+							aria-hidden="true"
+						>
+							<path d="M3 13L13 3M4 3h9v9" />
+						</svg>
+					</a>
+				) : (
+					<span key={project.id} title={project.description}>
+						{title}
+						<svg
+							width="13"
+							height="13"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.4"
+							aria-hidden="true"
+						>
+							<rect x="3" y="7" width="10" height="7" rx="1" />
+							<path d="M5 7V5a3 3 0 0 1 6 0v2" />
+						</svg>
+						<span className="sr-only">Private</span>
 					</span>
-					<ProjectLink project={project} />
-				</div>
-			))}
+				)
+			})}
 		</section>
+	)
+}
+
+function Links({ items }: { items: readonly { label: string; url: string }[] }) {
+	return (
+		<div>
+			{items.map((item) => (
+				<a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer">
+					{item.label}
+				</a>
+			))}
+		</div>
 	)
 }
 
 export function Elsewhere() {
 	const orgs = NETWORK.flatMap((node) => {
 		const web = node.links.find((link) => link.kind === "web")
-		return web ? [{ key: node.id, label: node.label, url: web.url }] : []
+		return web ? [{ label: node.label, url: web.url }] : []
 	})
-	const social = SOCIAL_LINKS.map((link) => ({ key: link.label, label: link.label, url: link.url }))
 	return (
-		<nav
-			aria-label="Elsewhere"
-			className="flex flex-col gap-1 text-[13px] sm:items-end sm:text-right"
-		>
-			<LinkRow items={orgs} />
-			<LinkRow items={social} />
+		<nav aria-label="Elsewhere" className="elsewhere">
+			<Links items={orgs} />
+			<Links items={SOCIAL_LINKS} />
 		</nav>
 	)
 }

@@ -1,5 +1,4 @@
 import {
-	ARCHIVED_PROJECTS,
 	IDENTITY,
 	NETWORK,
 	type NetworkNode,
@@ -23,14 +22,12 @@ export type TerminalContext = {
 	totalStars: number
 	events: GitHubEvent[]
 	uptime: string
-	sissyOut: boolean
 	fullscreen: boolean
 }
 
 export type CommandResult = {
 	output: OutputLine[]
 	clear: boolean
-	summonSissy: boolean
 	exit: boolean
 }
 
@@ -43,7 +40,6 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
 	{ name: "/help", description: "list commands and shortcuts" },
 	{ name: "/projects", description: "list projects" },
 	{ name: "/orgs", description: "studios and labs" },
-	{ name: "/sissy", description: "summon sissy" },
 	{ name: "/clear", description: "clear the scrollback" },
 	{ name: "/exit", description: "close the fullscreen terminal" },
 ]
@@ -52,13 +48,12 @@ const SLASH_ALIASES: Record<string, string> = {
 	"/help": "help",
 	"/projects": "ls projects",
 	"/orgs": "ls orgs",
-	"/sissy": "sissy",
 	"/clear": "clear",
 }
 
 export const EXIT_COMMAND = "/exit"
 const SHORTCUTS_COMMAND = "?"
-const NO_EFFECTS = { clear: false, summonSissy: false, exit: false } as const
+const NO_EFFECTS = { clear: false, exit: false } as const
 
 const ACCENT = "var(--ink)"
 const DIM = "var(--muted)"
@@ -67,8 +62,6 @@ const LINK = "var(--ink)"
 const OK = "var(--soft)"
 const STARS = "var(--ink)"
 
-const SISSY_URL = "https://sissy.smyile.com"
-const SISSY_BREW = "brew install --cask xsmyile/sissy/sissy"
 const LAST_LOGIN_KEY = "smyile_last_login"
 const ARG_ECHO_LIMIT = 40
 
@@ -84,7 +77,7 @@ function echoArg(args: string): string {
 
 function findProject(args: string): Project | undefined {
 	const id = args.trim().toLowerCase()
-	return [...PROJECTS, ...ARCHIVED_PROJECTS].find((p) => p.id === id)
+	return PROJECTS.find((p) => p.id === id)
 }
 
 function formatLoginDate(date: Date): string {
@@ -113,7 +106,6 @@ export function getWelcomeMessage(): OutputLine[] {
 function projectLine(p: Project): OutputLine {
 	return {
 		text: `  ${p.name.toUpperCase().padEnd(12)} ${`[${p.status.toUpperCase()}]`.padEnd(14)} ${p.description}`,
-		color: p.status === "archived" ? DIM : undefined,
 	}
 }
 
@@ -139,7 +131,7 @@ type CommandHandler = (args: string, ctx: TerminalContext) => OutputLine[]
 const COMMANDS: Record<string, CommandHandler> = {
 	help: () => [
 		{ text: "Available commands:", color: ACCENT },
-		{ text: "  ls projects      list projects (-a for the archive)" },
+		{ text: "  ls projects      list projects" },
 		{ text: "  ls orgs          studios and labs" },
 		{ text: "  cat <project>    project details" },
 		{ text: "  open <project>   project link" },
@@ -171,14 +163,9 @@ const COMMANDS: Record<string, CommandHandler> = {
 
 	ls: (args) => {
 		const parts = args.trim().toLowerCase().split(/\s+/).filter(Boolean)
-		const all = parts.includes("-a")
 		const target = parts.find((p) => p !== "-a")
 		if (!target) return [{ text: "projects/  orgs/", color: ACCENT }]
-		if (target === "projects") {
-			const lines = PROJECTS.map(projectLine)
-			if (all) return [...lines, ...ARCHIVED_PROJECTS.map(projectLine)]
-			return [...lines, { text: "  (ls -a projects for the archive)", color: DIM }]
-		}
+		if (target === "projects") return PROJECTS.map(projectLine)
 		if (target === "orgs") {
 			return NETWORK.filter((n) => n.parent === null).flatMap((n) => networkLines(n, 0))
 		}
@@ -202,15 +189,14 @@ const COMMANDS: Record<string, CommandHandler> = {
 			...(project.repo ? [{ text: `  repo:  ${project.repo}` }] : []),
 			project.online
 				? { text: `  url:   ${displayHost(project.url)}`, color: LINK, href: project.url }
-				: { text: `  url:   ${displayHost(project.url)} (not online yet)`, color: DIM },
+				: { text: "  private", color: DIM },
 		]
 	},
 
 	open: (args) => {
 		const project = findProject(args)
 		if (!project) return [{ text: `open: unknown target '${echoArg(args)}'`, color: ERROR }]
-		if (!project.online)
-			return [{ text: `open: ${displayHost(project.url)} is not online yet`, color: DIM }]
+		if (!project.online) return [{ text: `open: ${project.name} is private`, color: DIM }]
 		return [{ text: `→ ${displayHost(project.url)}`, color: LINK, href: project.url }]
 	},
 
@@ -239,32 +225,13 @@ const COMMANDS: Record<string, CommandHandler> = {
 	ping: (args) => {
 		const project = findProject(args)
 		if (!project) return [{ text: `ping: unknown host '${echoArg(args)}'`, color: ERROR }]
-		if (!project.online) {
-			return [
-				{ text: `PING ${project.id} (${displayHost(project.url)})` },
-				{ text: "Request timeout for icmp_seq 0", color: ERROR },
-				{ text: `--- ${project.id} ping statistics ---` },
-				{ text: "1 packet transmitted, 0 received, 100% packet loss" },
-			]
-		}
+		if (!project.online) return [{ text: `ping: ${project.name} is private`, color: DIM }]
 		const ms = Math.floor(Math.random() * 30) + 5
 		return [
 			{ text: `PING ${project.id} (${displayHost(project.url)})` },
 			{ text: `64 bytes: time=${ms}ms`, color: OK },
 			{ text: `--- ${project.id} ping statistics ---` },
 			{ text: "1 packet transmitted, 1 received, 0% packet loss" },
-		]
-	},
-
-	sissy: (_args, ctx) => {
-		if (ctx.sissyOut) return [{ text: "sissy is already out.", color: DIM }]
-		return [
-			{ text: "resolving sissy.smyile.com ... 200 OK", color: OK },
-			{ text: "  SISSY  macOS menu bar · free & open-source", color: ACCENT },
-			{ text: "  The numbers you keep checking, in the macOS menu bar." },
-			{ text: `  $ ${SISSY_BREW}`, color: STARS },
-			{ text: `  → ${displayHost(SISSY_URL)}`, color: LINK, href: SISSY_URL },
-			{ text: "  sissy is out. drag to move.", color: DIM },
 		]
 	},
 
@@ -277,9 +244,9 @@ const COMMANDS: Record<string, CommandHandler> = {
 }
 
 const COMPLETION_ARGS: Record<string, readonly string[]> = {
-	ls: ["projects", "orgs", "-a projects"],
-	cat: [...PROJECTS, ...ARCHIVED_PROJECTS].map((p) => p.id),
-	open: [...PROJECTS, ...ARCHIVED_PROJECTS].map((p) => p.id),
+	ls: ["projects", "orgs"],
+	cat: PROJECTS.map((p) => p.id),
+	open: PROJECTS.map((p) => p.id),
 	ping: PROJECTS.map((p) => p.id),
 }
 
@@ -331,7 +298,6 @@ function executeSlash(cmd: string, args: string[], ctx: TerminalContext): Comman
 	return result
 }
 
-/** The command an input resolves to, with slash aliases expanded: "/sissy" becomes "sissy". */
 export function commandName(input: string): string {
 	const [cmd = ""] = input.trim().split(/\s+/)
 	const alias = SLASH_ALIASES[cmd]
@@ -374,6 +340,5 @@ export function executeCommand(input: string, ctx: TerminalContext): CommandResu
 	return {
 		output: handler(rest.join(" "), ctx),
 		...NO_EFFECTS,
-		summonSissy: cmd === "sissy" && !ctx.sissyOut,
 	}
 }

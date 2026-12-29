@@ -82,7 +82,6 @@ function FullscreenView({ session, onClose, reduceMotion }: ViewProps) {
 	const scrollRef = useRef<HTMLDivElement>(null)
 	const inputRef = useRef<HTMLInputElement>(null)
 	const closeRef = useRef<HTMLButtonElement>(null)
-	const boxRef = useRef<HTMLDivElement>(null)
 
 	const matches = isSlashQuery(input) ? SLASH_COMMANDS.filter((c) => c.name.startsWith(input)) : []
 	const menuOpen = menuActive && matches.length > 0
@@ -111,7 +110,7 @@ function FullscreenView({ session, onClose, reduceMotion }: ViewProps) {
 
 	function run(command: string) {
 		setMenuActive(false)
-		session.run(command, { anchor: boxRef.current, onExit: onClose })
+		session.run(command, { onExit: onClose })
 	}
 
 	function handleChange(value: string) {
@@ -175,7 +174,7 @@ function FullscreenView({ session, onClose, reduceMotion }: ViewProps) {
 			exit={hidden}
 			transition={transition}
 			onKeyDown={trapFocus}
-			className="fixed inset-0 z-50 flex flex-col bg-ground font-mono text-sm leading-relaxed text-ink"
+			className="fixed inset-0 z-50 flex flex-col bg-ground/80 font-mono text-sm leading-relaxed text-ink"
 		>
 			<div className="flex shrink-0 items-center gap-4 border-b border-line px-[clamp(16px,2.4vw,28px)] py-2.5 text-[0.7rem] tracking-[0.18em] text-muted uppercase">
 				<span className="truncate">
@@ -214,7 +213,7 @@ function FullscreenView({ session, onClose, reduceMotion }: ViewProps) {
 					e.preventDefault()
 					run(input)
 				}}
-				className="shrink-0 border-t border-line bg-ground px-[clamp(16px,2.4vw,28px)] pt-3 pb-3.5"
+				className="shrink-0 border-t border-line px-[clamp(16px,2.4vw,28px)] pt-3 pb-3.5"
 			>
 				{menuOpen && (
 					<div
@@ -247,7 +246,7 @@ function FullscreenView({ session, onClose, reduceMotion }: ViewProps) {
 					</div>
 				)}
 
-				<div ref={boxRef} className="flex min-w-0 items-center">
+				<div className="flex min-w-0 items-center">
 					<span className="shrink-0 whitespace-pre">
 						<Prompt id={visitorId} />
 					</span>

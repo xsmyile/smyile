@@ -15,7 +15,6 @@ export type HistoryEntry = {
 }
 
 export type TerminalView = {
-	anchor: HTMLElement | null
 	onExit?: () => void
 }
 
@@ -23,25 +22,17 @@ type Options = {
 	user: GitHubUser | null
 	totalStars: number
 	events: GitHubEvent[]
-	sissyOut: boolean
-	onSummonSissy: (anchor: DOMRect) => void
 }
 
 export type TerminalSession = {
 	history: HistoryEntry[]
 	input: string
 	setInput: (value: string) => void
-	run: (command: string, view: TerminalView) => void
+	run: (command: string, view?: TerminalView) => void
 	handleKeyDown: (e: KeyboardEvent) => void
 }
 
-export function useTerminalSession({
-	user,
-	totalStars,
-	events,
-	sissyOut,
-	onSummonSissy,
-}: Options): TerminalSession {
+export function useTerminalSession({ user, totalStars, events }: Options): TerminalSession {
 	const [history, setHistory] = useState<HistoryEntry[]>(() => [
 		{ id: 0, command: "", output: getWelcomeMessage() },
 	])
@@ -59,7 +50,7 @@ export function useTerminalSession({
 		setRawInput(value.toLowerCase())
 	}
 
-	function run(command: string, view: TerminalView) {
+	function run(command: string, view: TerminalView = {}) {
 		const trimmed = command.trim()
 		if (!trimmed) return
 
@@ -68,16 +59,11 @@ export function useTerminalSession({
 			totalStars,
 			events,
 			uptime: getUptime(),
-			sissyOut,
 			fullscreen: view.onExit !== undefined,
 		})
 
 		if (result.clear) setHistory([])
 		else if (!result.exit) append(trimmed, result.output)
-
-		if (result.summonSissy && view.anchor) {
-			onSummonSissy(view.anchor.getBoundingClientRect())
-		}
 
 		setCmdHistory((prev) => [trimmed, ...prev])
 		setHistoryIndex(-1)

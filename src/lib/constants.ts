@@ -6,7 +6,7 @@ export const IDENTITY = {
 	role: "Software Engineer",
 } as const
 
-export type ProjectStatus = "development" | "shipping" | "live" | "archived"
+export type ProjectStatus = "development" | "shipping" | "live"
 
 export type Project = {
 	id: string
@@ -25,7 +25,7 @@ export const PROJECTS: readonly Project[] = [
 		name: "Blackbird",
 		status: "development",
 		stack: "Rust · Swift",
-		url: "https://blackbird.codes",
+		url: "",
 		description: "Drive your coding agents from your iPhone and your Mac",
 		repo: null,
 		online: false,
@@ -48,49 +48,6 @@ export const PROJECTS: readonly Project[] = [
 		url: "https://rustmail.app",
 		description: "Self-hosted SMTP mail catcher with web UI",
 		repo: "rustmailapp/rustmail",
-		online: true,
-	},
-	{
-		id: "sissy",
-		name: "Sissy",
-		status: "shipping",
-		stack: "Swift · brew cask",
-		url: "https://sissy.smyile.com",
-		description: "The numbers you keep checking, in the macOS menu bar",
-		repo: "xsmyile/sissy",
-		online: true,
-	},
-]
-
-export const ARCHIVED_PROJECTS: readonly Project[] = [
-	{
-		id: "pygicord",
-		name: "Pygicord",
-		status: "archived",
-		stack: "Python",
-		url: "https://pypi.org/project/pygicord/",
-		description: "Pagination wrapper for discord.py",
-		repo: "xsmyile/pygicord",
-		online: true,
-	},
-	{
-		id: "tmux-ccradar",
-		name: "tmux-ccradar",
-		status: "archived",
-		stack: "Shell",
-		url: "https://github.com/xsmyile/tmux-ccradar",
-		description: "Claude Code status in the tmux status bar",
-		repo: "xsmyile/tmux-ccradar",
-		online: true,
-	},
-	{
-		id: "pathfinding-visualizer",
-		name: "pathfinding-visualizer",
-		status: "archived",
-		stack: "Python · pygame",
-		url: "https://github.com/xsmyile/pathfinding-visualizer",
-		description: "Dijkstra, A*, BFS and DFS drawn step by step",
-		repo: "xsmyile/pathfinding-visualizer",
 		online: true,
 	},
 ]

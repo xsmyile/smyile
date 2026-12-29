@@ -61,7 +61,7 @@ src/
 │   └── use-uptime.ts           # Session uptime helper (getUptime)
 └── lib/
     ├── tesseract-world.ts      # three.js scene: one instanced lattice, 4D turn in the vertex shader, color and light in the lens pass
-    ├── letter-shapes.ts        # Outlines of the name: lightning S and letters cut as blades
+    ├── letter-shapes.ts        # Outlines of the name: Major Mono Display glyphs as polygons
     ├── steel-name.ts           # WebGL2 chiselled steel lit by the shaft, blade of light on each wave
     ├── scene-state.ts          # What the backdrop and the name tell each other every frame
     ├── tunnel-timeline.ts      # Pure timeline: fall speed and curve, twist, 4D turn rate, streaks

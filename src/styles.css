@@ -110,7 +110,7 @@
 .wordmark {
 	position: relative;
 	z-index: 1;
-	width: clamp(186px, 16.5vw, 272px);
+	width: clamp(200px, 18vw, 300px);
 	pointer-events: none;
 }
 .wordmark canvas {

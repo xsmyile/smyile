@@ -1,4 +1,4 @@
-import { BOLT_END, EDGES, LETTER_ENDS, NAME_WIDTH } from "./letter-shapes"
+import { EDGES, LETTER_ENDS, NAME_WIDTH } from "./letter-shapes"
 import type { SceneState } from "./scene-state"
 
 /** The name cut in steel: chiselled facets lit by the light at the end of the shaft. */
@@ -8,12 +8,11 @@ const HEIGHT = 1 + PAD * 2
 const MAX_PIXEL_RATIO = 2
 const BLADE_SPEED = 7.5
 const BLADE_START = -0.7
-const AFTERGLOW_PER_S = 2.6
 const LAST_BLADE_S = 4
 
 export const NAME_ASPECT = NAME_WIDTH
 
-const BEVEL = 0.05
+const BEVEL = 0.042
 
 /** Places the canvas around the letters' own box, with room for the glow. */
 export const CANVAS_BOX = {
@@ -37,7 +36,6 @@ uniform vec2 size;
 uniform vec2 light;
 uniform float blade;
 uniform float strength;
-uniform float ember;
 out vec4 color;
 
 /** Signed distance to the letters, and the way out of the metal in yz. */
@@ -67,19 +65,18 @@ void main() {
 	float pixel = ${HEIGHT.toFixed(4)} / size.y;
 	vec3 shape = letters(p);
 	float d = shape.x;
-	bool bolt = p.x < ${BOLT_END.toFixed(3)};
 	float cover = smoothstep(pixel * .7, -pixel * .7, d);
 	float front = p.x + (p.y - .5) * -.38;
 	float sweep = strength * exp(-pow((front - blade) / .2, 2.));
 	float trail = strength * smoothstep(0., .1, blade - front) * exp(-(blade - front) * 1.1);
-	float heat = sweep + .35 * trail + (bolt ? ember : 0.);
+	float heat = sweep + .35 * trail;
 
 	const float bevel = ${BEVEL.toFixed(3)};
 	float slope = smoothstep(-bevel - pixel, -bevel + pixel, d);
 	vec2 toLight = normalize(light - p);
 	float facing = dot(shape.yz, toLight);
 	float facet = .36 + .5 * smoothstep(-.35, 1., facing) + .12 * smoothstep(.2, -1., shape.z);
-	float face = .5 + .16 * (1. - p.y) + .05 * sin(p.y * 210. + sin(p.x * 31.) * 2.);
+	float face = .6 + .2 * (1. - p.y);
 	float tone = mix(face, facet, slope);
 	tone += .3 * smoothstep(-pixel * 2.4, -pixel * .6, d) * smoothstep(-.3, .8, facing);
 	vec3 metal = mix(vec3(.05, .06, .075), vec3(.93, .96, 1.), tone);
@@ -139,7 +136,6 @@ export function createSteelName(canvas: HTMLCanvasElement): SteelName | null {
 		light: at("light"),
 		blade: at("blade"),
 		strength: at("strength"),
-		ember: at("ember"),
 	}
 	let echoes = 0
 	let since = LAST_BLADE_S
@@ -165,7 +161,6 @@ export function createSteelName(canvas: HTMLCanvasElement): SteelName | null {
 			)
 			gl.uniform1f(uniforms.blade, BLADE_START + since * BLADE_SPEED)
 			gl.uniform1f(uniforms.strength, lit)
-			gl.uniform1f(uniforms.ember, lit * Math.exp(-since * AFTERGLOW_PER_S))
 			gl.drawArrays(gl.TRIANGLES, 0, 3)
 		},
 		skip(scene) {

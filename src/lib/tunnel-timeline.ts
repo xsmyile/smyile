@@ -35,6 +35,9 @@ export function surgeAt(turn: number): number {
 	return SURGE * Math.exp(-(((turn % 1) - SURGE_AT) ** 2) / (2 * SURGE_WIDTH ** 2))
 }
 
+/** Where the light at the end of the shaft is taken to be, in world units ahead. */
+export const LIGHT_DEPTH = 55
+
 /** The fall line is a sum of slow waves with unrelated lengths, so it never visibly repeats. */
 export const BENDS = [
 	{ axis: 0, reach: 7.5, wave: 0.041, phase: 0.6 },

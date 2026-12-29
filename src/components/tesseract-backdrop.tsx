@@ -26,6 +26,9 @@ const STILL_TRAVEL = 9
 const BANK_AHEAD = 14
 const BANK_GAIN = 0.2
 const BANK_PER_S = 0.9
+const NO_PULSE = -1
+const PULSE_FROM = 60
+const PULSE_SPEED = 46
 const FIRST_TURN = 0.55
 const STILL_TURN = 0.7
 const SLOW_TIME_SCALE = 0.12
@@ -99,6 +102,9 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 		let travel = 0
 		let roll = 0
 		let bank = 0
+		let pulse = NO_PULSE
+		let strikes = 0
+		let echoes = 0
 		let turn = FIRST_TURN
 		let boost = 0
 		let boostTarget = 0
@@ -122,6 +128,7 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 				streak: 0,
 				slow: 0,
 				grain: 0,
+				pulse: NO_PULSE,
 			})
 		}
 
@@ -158,7 +165,13 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 			const ease = 1 - Math.exp(-POINTER_RATE_PER_S * elapsed)
 			look.x += (target.x - look.x) * ease
 			look.y += (target.y - look.y) * ease
-			Object.assign(sceneRef.current, { roll: roll + bank, travel, slow, folds: Math.floor(turn) })
+			const scene = sceneRef.current
+			if (scene.strikes > strikes) pulse = PULSE_FROM
+			strikes = scene.strikes
+			if (pulse >= 0) {
+				pulse -= PULSE_SPEED * scaled
+				if (pulse < 0) echoes++
+			}
 			world.render({
 				time: seconds,
 				travel,
@@ -170,7 +183,10 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 				streak: streakFor(Math.abs(speed)) * timeScale,
 				slow,
 				grain: clock,
+				pulse,
 			})
+			const waves = Math.floor(turn) + echoes
+			Object.assign(scene, { roll: roll + bank, travel, slow, view: world.view, waves })
 		}
 
 		function handleMove(e: PointerEvent) {

@@ -49,7 +49,6 @@ src/
 │   ├── home-sections.tsx       # Projects list and orgs/social links
 │   ├── tesseract-backdrop.tsx  # Loads the scene, frame loop, wheel and swipe to fall or climb, slow time on hold, links and terminal, pointer look, reduced motion
 │   ├── wordmark.tsx            # The name in liquid metal, plain text without WebGL
-│   ├── role-line.tsx           # The role; its letters dip when a bead of metal lands
 │   ├── project-mark.tsx        # Monochrome app logos
 │   ├── prompt-line.tsx         # One-line prompt: runs a command and opens the fullscreen terminal
 │   ├── terminal-fullscreen.tsx # Edge-to-edge TTY fullscreen terminal (Ctrl+K, /#terminal)
@@ -62,8 +61,8 @@ src/
 └── lib/
     ├── tesseract-world.ts      # three.js scene: one instanced lattice, 4D turn in the vertex shader, color and light in the lens pass
     ├── liquid-name.ts          # WebGL2 distance field of the letters, cursor drop, ripples, metal shading
-    ├── drips.ts                # Beads that swell under a letter, fall and splash on the role
-    ├── scene-state.ts          # Roll, travel and slow time the backdrop shares with the name
+    ├── drips.ts                # Beads that swell under a letter and fly down the shaft to the light
+    ├── scene-state.ts          # What the backdrop and the name tell each other every frame
     ├── tunnel-timeline.ts      # Pure timeline: fall speed and curve, twist, 4D turn rate, streaks
     ├── storage.ts              # tryStorage: Web Storage calls that degrade when storage is unavailable
     ├── url.ts                  # displayHost for showing URLs without scheme

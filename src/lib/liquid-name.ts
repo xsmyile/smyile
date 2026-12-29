@@ -1,5 +1,5 @@
-import { createDrip, type Floor, type Ledge } from "./drips"
-import type { SceneState } from "./scene-state"
+import { createDrip, type Ledge } from "./drips"
+import { restingScene, type SceneState } from "./scene-state"
 
 /** The name as liquid metal: a distance field around letter strokes, shaded as a curved mirror. */
 
@@ -10,9 +10,8 @@ const ADVANCE = 0.94
 const CENTER = 0.36
 const PAD_X = 0.34
 const PAD_Y = 0.42
-const PAD_BOTTOM = 1.5
+const PAD_BOTTOM = 0.6
 const HEIGHT = 1 + PAD_Y + PAD_BOTTOM
-const DRIPS = 2
 const HELD_FALL = 0.12
 const S_STEPS = 20
 const BOLD = 0.105
@@ -137,8 +136,8 @@ uniform vec4 ends[COUNT];
 uniform float radii[COUNT];
 uniform vec4 ripples[RIPPLES];
 uniform vec3 drop;
-uniform vec4 beads[${DRIPS}];
-uniform vec2 necks[${DRIPS}];
+uniform vec4 bead;
+uniform float ledge;
 uniform vec2 size;
 uniform float time;
 uniform float pour;
@@ -164,16 +163,11 @@ float field(vec2 p) {
 		float radius = radii[i] * (1. + .35 * pull) * flow;
 		d = min(d, length(p - near) - radius + .16 * (1. - flow));
 	}
-	for (int i = 0; i < ${DRIPS}; i++) {
-		vec4 bead = beads[i];
-		if (bead.z <= 0.) continue;
-		vec2 stretch = bead.w > 0. ? vec2(1. + 2.2 * bead.w, 1. - .72 * bead.w) : vec2(1. + .4 * bead.w, 1. - bead.w);
-		float shape = (length((p - bead.xy) / stretch) - bead.z) * min(stretch.x, stretch.y);
-		if (necks[i].y > 0.) {
-			float down = clamp((p.y - necks[i].x) / max(bead.y - necks[i].x, .001), 0., 1.);
-			float neck = length(p - vec2(bead.x, mix(necks[i].x, bead.y, down))) - bead.z * (.25 + .5 * necks[i].y);
-			shape = join(shape, neck, .05);
-		}
+	if (bead.z > 0.) {
+		float shape = length(p - bead.xy) - bead.z;
+		float down = clamp((p.y - ledge) / max(bead.y - ledge, .001), 0., 1.);
+		float neck = length(p - vec2(bead.x, mix(ledge, bead.y, down))) - bead.z * (.25 + .5 * bead.w);
+		shape = join(shape, neck, .05);
 		d = join(d, shape, .07);
 	}
 	return join(d, length(p - drop.xy) - ${DROP_RADIUS} * drop.z + .02 * (1. - drop.z), .16);
@@ -250,6 +244,14 @@ function compile(gl: WebGL2RenderingContext): WebGLProgram {
 	return program
 }
 
+/** A bead leaving the name, in CSS pixels from the top left of the canvas. */
+export type Bead = { x: number; y: number; radius: number }
+
+/** How fast metal falls while time is held back. */
+export function fallRate(slow: number): number {
+	return 1 - (1 - HELD_FALL) * slow
+}
+
 export type LiquidName = {
 	/** Advances the metal and draws it. */
 	step: (seconds: number, scene: SceneState) => void
@@ -257,8 +259,6 @@ export type LiquidName = {
 	still: () => void
 	/** Pointer position in CSS pixels from the top left of the canvas, or null once it leaves. */
 	attract: (at: { x: number; y: number } | null) => void
-	/** Where the line below sits, in CSS pixels from the top left of the canvas. */
-	setFloor: (top: number, right: number) => void
 	resize: () => void
 	dispose: () => void
 }
@@ -266,7 +266,7 @@ export type LiquidName = {
 /** Returns null when WebGL2 is unavailable, so the caller can show plain text. */
 export function createLiquidName(
 	canvas: HTMLCanvasElement,
-	onLand: (canvasX: number) => void,
+	onRelease: (bead: Bead) => void,
 ): LiquidName | null {
 	const gl = canvas.getContext("webgl2", { alpha: true, antialias: false })
 	if (!gl) return null
@@ -285,8 +285,8 @@ export function createLiquidName(
 	const uniforms = {
 		ripples: at("ripples"),
 		drop: at("drop"),
-		beads: at("beads"),
-		necks: at("necks"),
+		bead: at("bead"),
+		ledge: at("ledge"),
 		size: at("size"),
 		time: at("time"),
 		pour: at("pour"),
@@ -297,13 +297,13 @@ export function createLiquidName(
 
 	const ripples = Array.from({ length: RIPPLES }, () => ({ x: 0, y: 0, age: 99, force: 0 }))
 	const drop = { x: 0, y: 0.5, vx: 0, vy: 0, size: 0 }
-	const drips = Array.from({ length: DRIPS }, () =>
-		createDrip(LEDGES, (x) => onLand(((x + PAD_X) * canvas.clientHeight) / HEIGHT)),
-	)
-	const floor: Floor = { y: 2, right: 0 }
+	const drip = createDrip(LEDGES, (x, y, radius) => {
+		const unit = canvas.clientHeight / HEIGHT
+		onRelease({ x: (x + PAD_X) * unit, y: (y + PAD_Y) * unit, radius: radius * unit })
+	})
 	let target: Point | null = null
 	let time = 0
-	let folds = 0
+	let waves = 0
 	let nextRipple = 0
 	let touching = false
 
@@ -322,14 +322,8 @@ export function createLiquidName(
 		gl.uniform1f(uniforms.roll, scene.roll % (2 * Math.PI))
 		gl.uniform1f(uniforms.slow, scene.slow)
 		gl.uniform3f(uniforms.drop, drop.x, drop.y, drop.size)
-		gl.uniform4fv(
-			uniforms.beads,
-			drips.flatMap((d) => [d.x, d.y, d.radius, d.flat]),
-		)
-		gl.uniform2fv(
-			uniforms.necks,
-			drips.flatMap((d) => [d.ledge, d.neck]),
-		)
+		gl.uniform4f(uniforms.bead, drip.x, drip.y, drip.radius, drip.neck)
+		gl.uniform1f(uniforms.ledge, drip.ledge)
 		gl.uniform4fv(
 			uniforms.ripples,
 			ripples.flatMap((r) => [r.x, r.y, r.age, r.age < RIPPLE_LIFE_S ? r.force : 0]),
@@ -348,10 +342,9 @@ export function createLiquidName(
 	return {
 		step(seconds, scene) {
 			time += seconds
-			if (scene.folds > folds) ripple(-0.3, 0.5, 1.6)
-			folds = scene.folds
-			const fall = seconds * (1 - (1 - HELD_FALL) * scene.slow)
-			for (const drip of drips) drip.step(fall, floor)
+			if (scene.waves > waves) ripple(-0.3, 0.5, 1.6)
+			waves = scene.waves
+			drip.step(seconds * fallRate(scene.slow))
 			for (const r of ripples) r.age += seconds
 			drop.size += ((target ? 1 : 0) - drop.size) * (1 - Math.exp(-DROP_GROW_PER_S * seconds))
 			if (target) {
@@ -366,7 +359,7 @@ export function createLiquidName(
 			draw(Math.min(1, time / POUR_S), scene)
 		},
 		still() {
-			draw(1, { roll: 0.5, travel: 3, slow: 0, folds: 0 })
+			draw(1, { ...restingScene(), roll: 0.5, travel: 3 })
 		},
 		attract(at) {
 			if (!at) {
@@ -380,11 +373,6 @@ export function createLiquidName(
 				x > -DROP_REACH && x < NAME_WIDTH + DROP_REACH && y > -DROP_REACH && y < 1 + DROP_REACH
 			if (near && !target && drop.size < 0.05) Object.assign(drop, { x, y, vx: 0, vy: 0 })
 			target = near ? [x, y] : null
-		},
-		setFloor(top, right) {
-			const unit = HEIGHT / canvas.clientHeight
-			floor.y = top * unit - PAD_Y
-			floor.right = right * unit - PAD_X
 		},
 		resize() {
 			const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { useGitHub } from "../hooks/use-github"
-import { useTerminalSession } from "../hooks/use-terminal-session"
+import { type TerminalSession, useTerminalSession } from "../hooks/use-terminal-session"
 import { IDENTITY } from "../lib/constants"
 import { restingScene } from "../lib/scene-state"
 import { Elsewhere, ProjectList } from "./home-sections"
@@ -14,7 +14,14 @@ export function HomePage() {
 	const [fullscreen, setFullscreen] = useState(false)
 	const openRef = useRef<HTMLButtonElement>(null)
 	const sceneRef = useRef(restingScene())
-	const session = useTerminalSession(github)
+	const terminal = useTerminalSession(github)
+	const session: TerminalSession = {
+		...terminal,
+		run(command, view) {
+			if (command.trim()) sceneRef.current.calls++
+			terminal.run(command, view)
+		},
+	}
 
 	return (
 		<div className="relative">

@@ -110,32 +110,13 @@
 .wordmark {
 	position: relative;
 	z-index: 1;
-	width: clamp(190px, 17vw, 280px);
+	width: clamp(186px, 16.5vw, 272px);
 	pointer-events: none;
 }
 .wordmark canvas {
 	position: absolute;
 	max-width: none;
 	filter: drop-shadow(0 2px 8px var(--ground));
-}
-.bead {
-	position: fixed;
-	top: -1px;
-	left: -1px;
-	width: 2px;
-	height: 2px;
-	opacity: 0;
-	border-radius: 50%;
-	background: radial-gradient(
-		circle at 38% 30%,
-		#ffffff 0%,
-		#dff1fd 14%,
-		#a9d8f5 38%,
-		#3d566c 66%,
-		#8fb9d4 86%,
-		#c9e6f7 100%
-	);
-	will-change: transform;
 }
 .wordmark-plain {
 	font-family: var(--font-display);

@@ -1,5 +1,5 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
-import { REDUCED_MOTION_QUERY } from "../lib/motion"
+import { type RefObject, useEffect, useRef } from "react"
+import { useReducedMotion } from "../hooks/use-reduced-motion"
 import type { SceneState } from "../lib/scene-state"
 import type { TesseractWorld } from "../lib/tesseract-world"
 import {
@@ -29,6 +29,13 @@ const BANK_PER_S = 0.9
 const NO_PULSE = -1
 const PULSE_FROM = 60
 const PULSE_SPEED = 46
+const CHARGE_S = 1.8
+const FADE_S = 0.35
+const TAP_STRENGTH = 0.45
+const CALL_STRENGTH = 0.7
+const IDLE_STRENGTH = 0.5
+const IDLE_S = 20
+const FIRST_WAVE_S = 4
 const FIRST_TURN = 0.55
 const STILL_TURN = 0.7
 const SLOW_TIME_SCALE = 0.12
@@ -67,23 +74,13 @@ type Props = {
 /**
  * The page backdrop: a three.js fall through the inside of a tesseract, loaded on demand.
  * Scrolling down or swiping up speeds the fall, the opposite reverses it; holding the mouse button or a finger still
- * slows time until release while the tesseract turns faster, and dragging a finger turns the view. Renders nothing when WebGL is
+ * slows time and gathers light, which release sends up the shaft as a wave, and dragging a finger turns the view. Renders nothing when WebGL is
  * unavailable.
  */
 export function TesseractBackdrop({ paused, sceneRef }: Props) {
 	const canvasRef = useRef<HTMLCanvasElement>(null)
 	const pausedRef = useRef(paused)
-	const [reduced, setReduced] = useState(() => window.matchMedia(REDUCED_MOTION_QUERY).matches)
-
-	useEffect(() => {
-		const query = window.matchMedia(REDUCED_MOTION_QUERY)
-		function syncMotion() {
-			setReduced(query.matches)
-		}
-		syncMotion()
-		query.addEventListener("change", syncMotion)
-		return () => query.removeEventListener("change", syncMotion)
-	}, [])
+	const reduced = useReducedMotion()
 
 	useEffect(() => {
 		pausedRef.current = paused
@@ -103,8 +100,10 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 		let roll = 0
 		let bank = 0
 		let pulse = NO_PULSE
-		let strikes = 0
-		let echoes = 0
+		let strength = 0
+		let charge = 0
+		let calls = 0
+		let idle = IDLE_S - FIRST_WAVE_S
 		let turn = FIRST_TURN
 		let boost = 0
 		let boostTarget = 0
@@ -115,6 +114,12 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 		let holdTimer = 0
 		let swiping = false
 		const touch = { startX: 0, startY: 0, x: 0, y: 0 }
+
+		function fire(force: number) {
+			pulse = PULSE_FROM
+			strength = force
+			idle = 0
+		}
 
 		function drawStill() {
 			world?.render({
@@ -129,6 +134,8 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 				slow: 0,
 				grain: 0,
 				pulse: NO_PULSE,
+				strength: 0,
+				charge: 0,
 			})
 		}
 
@@ -166,13 +173,16 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 			look.x += (target.x - look.x) * ease
 			look.y += (target.y - look.y) * ease
 			const scene = sceneRef.current
-			if (scene.strikes > strikes) pulse = PULSE_FROM
-			strikes = scene.strikes
+			charge = Math.max(0, Math.min(1, charge + (holding ? elapsed / CHARGE_S : -elapsed / FADE_S)))
+			idle += elapsed
+			if (scene.calls > calls) fire(CALL_STRENGTH)
+			calls = scene.calls
+			if (idle > IDLE_S && !covered) fire(IDLE_STRENGTH)
 			if (pulse >= 0) {
-				pulse -= PULSE_SPEED * scaled
-				if (pulse < 0) echoes++
+				pulse -= PULSE_SPEED * elapsed
+				if (pulse < 0) Object.assign(scene, { echoes: scene.echoes + 1, strength })
 			}
-			world.render({
+			scene.light = world.render({
 				time: seconds,
 				travel,
 				look,
@@ -184,13 +194,17 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 				slow,
 				grain: clock,
 				pulse,
+				strength,
+				charge,
 			})
-			const waves = Math.floor(turn) + echoes
-			Object.assign(scene, { roll: roll + bank, travel, slow, view: world.view, waves })
 		}
 
 		function handleMove(e: PointerEvent) {
 			if (e.pointerType !== "mouse") return
+			if (pausedRef.current) {
+				handleLeave()
+				return
+			}
 			if (e.buttons === 0) release()
 			lingering = e.target instanceof Element && e.target.closest(LINGER_ON) !== null
 			target.x = (e.clientX / window.innerWidth) * 2 - 1
@@ -226,6 +240,7 @@ export function TesseractBackdrop({ paused, sceneRef }: Props) {
 			if (!holding) return
 			holding = false
 			addBoost(RELEASE_KICK)
+			fire(TAP_STRENGTH + (1 - TAP_STRENGTH) * charge)
 		}
 
 		function handleDown(e: PointerEvent) {

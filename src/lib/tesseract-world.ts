@@ -17,7 +17,6 @@ import {
 	WebGLRenderer,
 	WebGLRenderTarget,
 } from "three"
-import type { ShaftView } from "./scene-state"
 import { BENDS, bendOffset, bendPhases, LIGHT_DEPTH } from "./tunnel-timeline"
 
 type WorldFrame = {
@@ -33,12 +32,15 @@ type WorldFrame = {
 	grain: number
 	/** Distance of the wave of light climbing the shaft, or negative when there is none. */
 	pulse: number
+	/** Strength of that wave, 0..1. */
+	strength: number
+	/** Light gathered at the far end while time is held, 0..1. */
+	charge: number
 }
 
 export type TesseractWorld = {
-	render: (frame: WorldFrame) => void
-	/** Reads the camera and the shaft as last drawn. */
-	view: ShaftView
+	/** Draws a frame and returns where the light is seen, as a share of the viewport. */
+	render: (frame: WorldFrame) => { x: number; y: number }
 	resize: (width: number, height: number) => void
 	dispose: () => void
 }
@@ -139,6 +141,8 @@ const fragment = `
 	varying vec3 point;
 	uniform float clock;
 	uniform float pulse;
+	uniform float strength;
+	uniform float charge;
 
 	void main() {
 		vec3 margin = min(local,1.-local);
@@ -158,10 +162,11 @@ const fragment = `
 		light += cut * (0.14+0.70*flash);
 		float fog = 1. - exp(-0.001 * depth - 0.00022 * depth * depth);
 		light = mix(light,1.,fog);
+		light += charge * (.25 + .8 * light + .5 * edge) * smoothstep(60. - 38. * charge, 72. - 24. * charge, depth);
 		if (pulse >= 0.) {
 			float behind = depth - pulse;
 			float front = behind > 0. ? exp(-behind * .16) : exp(behind * .9);
-			front *= .4 + .6 * smoothstep(4., 30., pulse);
+			front *= strength * (.4 + .6 * smoothstep(4., 30., pulse));
 			light += front * (.16 + .5 * light + .9 * edge + .5 * cut);
 		}
 		gl_FragColor = vec4(light, clamp(depth * .035, 0., 1.), 0., 1.);
@@ -178,6 +183,7 @@ const lens = `
 	uniform float streak;
 	uniform vec2 origin;
 	uniform vec2 light;
+	uniform float charge;
 	uniform vec3 core[3];
 	uniform vec3 edge[3];
 	varying vec2 uvScreen;
@@ -237,6 +243,7 @@ const lens = `
 		vec3 color = film(.73 * sharp + glow - .145,tint);
 		color += (1.-color) * (film(soft*1.18,tint) * .27 + film(broad*1.5,tint)*.19);
 		color += (1.-color) * film(scatter*.16,tint) * .27;
+		color *= 1. - .55 * charge * (1. - smoothstep(.45, .95, distanceTone));
 		vec2 d = abs(uv - .5) * 2.;
 		float vignette = 1.-smoothstep(.38,1.18,length(d));
 		color *= .065 + .935 * vignette;
@@ -347,6 +354,8 @@ export function createTesseractWorld(canvas: HTMLCanvasElement): TesseractWorld 
 		bends: { value: bendPhases(0) },
 		clock: { value: 0 },
 		pulse: { value: -1 },
+		strength: { value: 0 },
+		charge: { value: 0 },
 	}
 	const material = new ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms })
 	const structure = lattice(material)
@@ -368,6 +377,7 @@ export function createTesseractWorld(canvas: HTMLCanvasElement): TesseractWorld 
 		streak: { value: 0 },
 		origin: { value: new Vector2() },
 		light: { value: new Vector2() },
+		charge: { value: 0 },
 		core: { value: CORE.flat() },
 		edge: { value: EDGE.flat() },
 	}
@@ -380,57 +390,40 @@ export function createTesseractWorld(canvas: HTMLCanvasElement): TesseractWorld 
 		depthWrite: false,
 	})
 	const lightPoint = new Vector3()
-	const probe = new Vector3()
-	let phases = bendPhases(0)
-
-	/** The turn of the shaft at a depth, as the vertex shader applies it. */
-	function twistCos(depth: number): [cos: number, sin: number] {
-		const angle = (-uniforms.twist.value * depth) / (1 + 0.015 * depth)
-		return [Math.cos(angle), Math.sin(angle)]
-	}
-
-	const view: ShaftView = {
-		toScreen({ x, y, depth }) {
-			const [cos, sin] = twistCos(depth)
-			const [bendX, bendY] = bendOffset(phases, depth)
-			probe.set(bendX + cos * x - sin * y, bendY + sin * x + cos * y, -depth).project(camera)
-			return {
-				x: 0.5 + probe.x / 2,
-				y: 0.5 - probe.y / 2,
-				unit: camera.projectionMatrix.elements[5] / 2 / depth,
-			}
-		},
-		fromScreen(x, y, depth) {
-			const [cos, sin] = twistCos(depth)
-			const [bendX, bendY] = bendOffset(phases, depth)
-			probe
-				.set(x * 2 - 1, 1 - y * 2, 0.5)
-				.unproject(camera)
-				.sub(camera.position)
-			const reach = (-depth - camera.position.z) / probe.z
-			const px = camera.position.x + probe.x * reach - bendX
-			const py = camera.position.y + probe.y * reach - bendY
-			return { x: cos * px + sin * py, y: cos * py - sin * px, depth }
-		},
-	}
 	const triangle = new BufferGeometry()
 	triangle.setAttribute("position", new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
 	screen.add(new Mesh(triangle, film))
 
 	return {
-		view,
-		render({ time, travel, look, roll, twist, turn, fade, streak, slow, grain, pulse }) {
+		render({
+			time,
+			travel,
+			look,
+			roll,
+			twist,
+			turn,
+			fade,
+			streak,
+			slow,
+			grain,
+			pulse,
+			strength,
+			charge,
+		}) {
 			camera.fov = 71 + Math.max(0, 1 - camera.aspect) * 48 - slow * 14 + streak * 60
 			camera.position.set(0.56 * Math.cos(time * 0.29), 0.43 * Math.sin(time * 0.49), 0)
 			camera.rotation.set(-look.y * 0.11, -look.x * 0.14, roll - 1.035)
 			camera.updateProjectionMatrix()
-			phases = bendPhases(travel)
+			const phases = bendPhases(travel)
 			uniforms.bends.value = phases
 			uniforms.travel.value = travel % SPAN
 			uniforms.twist.value = twist
 			uniforms.turn.value = turn % 2
 			uniforms.clock.value = time
 			uniforms.pulse.value = pulse
+			uniforms.strength.value = strength
+			params.charge.value = charge
+			uniforms.charge.value = charge
 			params.fade.value = fade
 			params.slow.value = slow
 			params.phase.value = (0.5 - 0.5 * Math.cos(time * 0.21)) ** 3
@@ -449,6 +442,7 @@ export function createTesseractWorld(canvas: HTMLCanvasElement): TesseractWorld 
 			renderer.render(scene, camera)
 			renderer.setRenderTarget(null)
 			renderer.render(screen, flat)
+			return { x: params.light.value.x, y: 1 - params.light.value.y }
 		},
 		resize(width, height) {
 			const ratio = Math.min(

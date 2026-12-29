@@ -48,7 +48,7 @@ src/
 │   ├── home-page.tsx           # Page shell: backdrop, corners, fullscreen terminal
 │   ├── home-sections.tsx       # Projects list and orgs/social links
 │   ├── tesseract-backdrop.tsx  # Loads the scene, frame loop, wheel and swipe to fall or climb, slow time on hold, links and terminal, pointer look, reduced motion
-│   ├── wordmark.tsx            # The name in liquid metal, plain text without WebGL
+│   ├── wordmark.tsx            # The name cut in steel, plain text without WebGL
 │   ├── project-mark.tsx        # Monochrome app logos
 │   ├── prompt-line.tsx         # One-line prompt: runs a command and opens the fullscreen terminal
 │   ├── terminal-fullscreen.tsx # Edge-to-edge TTY fullscreen terminal (Ctrl+K, /#terminal)
@@ -57,11 +57,12 @@ src/
 ├── hooks/
 │   ├── use-github.ts           # Profile, events (owner-filtered), star totals
 │   ├── use-terminal-session.ts # Shared terminal history, input and key handling
+│   ├── use-reduced-motion.ts   # Follows prefers-reduced-motion
 │   └── use-uptime.ts           # Session uptime helper (getUptime)
 └── lib/
     ├── tesseract-world.ts      # three.js scene: one instanced lattice, 4D turn in the vertex shader, color and light in the lens pass
-    ├── liquid-name.ts          # WebGL2 distance field of the letters, cursor drop, ripples, metal shading
-    ├── drips.ts                # Beads that swell under a letter and fly down the shaft to the light
+    ├── letter-shapes.ts        # Outlines of the name: lightning S and letters cut as blades
+    ├── steel-name.ts           # WebGL2 chiselled steel lit by the shaft, blade of light on each wave
     ├── scene-state.ts          # What the backdrop and the name tell each other every frame
     ├── tunnel-timeline.ts      # Pure timeline: fall speed and curve, twist, 4D turn rate, streaks
     ├── storage.ts              # tryStorage: Web Storage calls that degrade when storage is unavailable
